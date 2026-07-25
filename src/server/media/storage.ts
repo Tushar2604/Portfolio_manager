@@ -1,10 +1,26 @@
 import { randomBytes } from "crypto";
-import { mkdir, rm, unlink, writeFile } from "fs/promises";
-import path from "path";
+import { StorageClient } from "@supabase/storage-js";
 import sharp from "sharp";
 
-const PUBLIC_DIR = path.join(process.cwd(), "public");
-const UPLOADS_SUBDIR = "uploads";
+const BUCKET = process.env.SUPABASE_STORAGE_BUCKET ?? "portfolio-media";
+
+/**
+ * We only need Storage, not the full supabase-js client — that pulls in
+ * realtime-js, which eagerly resolves a WebSocket constructor at
+ * construction time and throws on Node < 22. storage-js has no such
+ * dependency, so we talk to the Storage REST API directly.
+ */
+function getClient() {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) {
+    throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set to store media.");
+  }
+  return new StorageClient(`${url}/storage/v1`, {
+    apikey: key,
+    Authorization: `Bearer ${key}`,
+  });
+}
 
 export type StoredImage = {
   url: string;
@@ -15,26 +31,25 @@ export type StoredImage = {
 
 export type StoredFile = { url: string };
 
-function publicUrlFor(...segments: string[]): string {
-  return "/" + [UPLOADS_SUBDIR, ...segments].join("/");
+function publicUrlFor(objectPath: string): string {
+  const { data } = getClient().from(BUCKET).getPublicUrl(objectPath);
+  return data.publicUrl;
 }
 
-async function ensureProjectDir(projectId: string): Promise<string> {
-  const dir = path.join(PUBLIC_DIR, UPLOADS_SUBDIR, projectId);
-  await mkdir(dir, { recursive: true });
-  return dir;
+async function uploadObject(objectPath: string, data: Buffer, contentType: string): Promise<void> {
+  const { error } = await getClient().from(BUCKET).upload(objectPath, data, { contentType, upsert: true });
+  if (error) throw new Error(`Failed to upload ${objectPath}: ${error.message}`);
 }
 
 /**
- * Local-disk storage provider. Resizes to a max display width and generates
- * a thumbnail, both re-encoded as webp. Swapping to an object-store backend
- * later only means reimplementing this module's two functions.
+ * Supabase Storage-backed provider. Resizes to a max display width and
+ * generates a thumbnail, both re-encoded as webp, then uploads both objects
+ * under `<projectId>/...` in the shared bucket.
  */
 export async function storeImage(buffer: Buffer, projectId: string, baseName: string): Promise<StoredImage> {
-  const dir = await ensureProjectDir(projectId);
   const hash = randomBytes(4).toString("hex");
-  const fullName = `${baseName}-${hash}.webp`;
-  const thumbName = `${baseName}-${hash}-thumb.webp`;
+  const fullPath = `${projectId}/${baseName}-${hash}.webp`;
+  const thumbPath = `${projectId}/${baseName}-${hash}-thumb.webp`;
 
   const source = sharp(buffer).rotate();
 
@@ -43,39 +58,49 @@ export async function storeImage(buffer: Buffer, projectId: string, baseName: st
     .resize({ width: 1600, withoutEnlargement: true })
     .webp({ quality: 82 })
     .toBuffer({ resolveWithObject: true });
-  await writeFile(path.join(dir, fullName), fullData);
+  await uploadObject(fullPath, fullData, "image/webp");
 
   const thumbData = await source.clone().resize({ width: 480, withoutEnlargement: true }).webp({ quality: 75 }).toBuffer();
-  await writeFile(path.join(dir, thumbName), thumbData);
+  await uploadObject(thumbPath, thumbData, "image/webp");
 
   return {
-    url: publicUrlFor(projectId, fullName),
-    thumbnailUrl: publicUrlFor(projectId, thumbName),
+    url: publicUrlFor(fullPath),
+    thumbnailUrl: publicUrlFor(thumbPath),
     width: info.width,
     height: info.height,
   };
 }
 
+const EXT_CONTENT_TYPE: Record<string, string> = {
+  gif: "image/gif",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  mov: "video/quicktime",
+};
+
 export async function storeRawFile(buffer: Buffer, projectId: string, baseName: string, ext: string): Promise<StoredFile> {
-  const dir = await ensureProjectDir(projectId);
   const hash = randomBytes(4).toString("hex");
-  const fileName = `${baseName}-${hash}.${ext}`;
-  await writeFile(path.join(dir, fileName), buffer);
-  return { url: publicUrlFor(projectId, fileName) };
+  const objectPath = `${projectId}/${baseName}-${hash}.${ext}`;
+  await uploadObject(objectPath, buffer, EXT_CONTENT_TYPE[ext] ?? "application/octet-stream");
+  return { url: publicUrlFor(objectPath) };
 }
 
-export async function deleteProjectMediaDir(projectId: string): Promise<void> {
-  const dir = path.join(PUBLIC_DIR, UPLOADS_SUBDIR, projectId);
-  await rm(dir, { recursive: true, force: true });
+function objectPathFromUrl(url: string): string | null {
+  const marker = `/object/public/${BUCKET}/`;
+  const index = url.indexOf(marker);
+  if (index === -1) return null;
+  return decodeURIComponent(url.slice(index + marker.length));
 }
 
 export async function deleteStoredFile(url: string): Promise<void> {
-  if (!url.startsWith(`/${UPLOADS_SUBDIR}/`)) return;
-  const relative = url.slice(1);
-  const fullPath = path.join(PUBLIC_DIR, relative);
-  try {
-    await unlink(fullPath);
-  } catch {
-    // already gone — nothing to clean up
-  }
+  const objectPath = objectPathFromUrl(url);
+  if (!objectPath) return;
+  await getClient().from(BUCKET).remove([objectPath]);
+}
+
+export async function deleteProjectMediaDir(projectId: string): Promise<void> {
+  const client = getClient();
+  const { data: entries, error } = await client.from(BUCKET).list(projectId);
+  if (error || !entries?.length) return;
+  await client.from(BUCKET).remove(entries.map((entry) => `${projectId}/${entry.name}`));
 }
