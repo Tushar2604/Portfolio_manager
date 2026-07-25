@@ -5,7 +5,7 @@ import { getDashboardOverview } from "@/server/services/dashboard.service";
 import { StatTile } from "@/components/ui/stat-tile";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { ProgressBar } from "@/components/ui/progress-bar";
+import { SignalRing } from "@/components/ui/signal-ring";
 import { EmptyState } from "@/components/ui/empty-state";
 import { OwnerProjectCard } from "@/components/portfolio/owner-project-card";
 import { ProjectListTabs } from "@/components/portfolio/project-list-tabs";
@@ -57,11 +57,10 @@ export default async function PortfolioDashboardPage() {
               <CardTitle>Profile Completion</CardTitle>
               <CardDescription>A complete profile ranks higher in search.</CardDescription>
             </div>
-            <span className="text-[20px] font-semibold tabular-nums text-text">{profileCompletion}%</span>
+            <SignalRing value={profileCompletion} />
           </CardHeader>
           <CardContent>
-            <ProgressBar value={profileCompletion} />
-            <p className="mt-3 text-[12.5px] text-text-secondary">
+            <p className="text-[12.5px] text-text-secondary">
               {profileCompletion < 100
                 ? "Add a headline, bio, location, and publish at least 3 projects to reach 100%."
                 : "Your profile is fully filled out."}
@@ -75,11 +74,10 @@ export default async function PortfolioDashboardPage() {
               <CardTitle>Portfolio Strength Score</CardTitle>
               <CardDescription>{strengthLabel(portfolioStrength)}</CardDescription>
             </div>
-            <span className="text-[20px] font-semibold tabular-nums text-text">{portfolioStrength}</span>
+            <SignalRing value={portfolioStrength} label={String(portfolioStrength)} />
           </CardHeader>
           <CardContent>
-            <ProgressBar value={portfolioStrength} />
-            <p className="mt-3 text-[12.5px] text-text-secondary">
+            <p className="text-[12.5px] text-text-secondary">
               Based on project completeness, technology diversity, and engagement across your published work.
             </p>
           </CardContent>

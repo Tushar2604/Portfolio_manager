@@ -7,7 +7,7 @@ import { TechPills } from "@/components/portfolio/tech-pills";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ProgressBar } from "@/components/ui/progress-bar";
+import { SignalRing } from "@/components/ui/signal-ring";
 import { formatCompactNumber, formatRelativeTime } from "@/lib/utils";
 
 export type OwnerProjectData = ReturnType<typeof toProjectOwnerDTO>;
@@ -15,7 +15,7 @@ export type OwnerProjectData = ReturnType<typeof toProjectOwnerDTO>;
 export function OwnerProjectCard({ project }: { project: OwnerProjectData }) {
   return (
     <Card className="flex flex-col overflow-hidden sm:flex-row">
-      <Link href={`/portfolio/projects/${project.id}`} className="relative block aspect-[16/9] shrink-0 bg-bg-subtle sm:aspect-square sm:w-40">
+      <Link href={`/portfolio/projects/${project.id}`} className="relative block aspect-video shrink-0 bg-bg-subtle sm:aspect-square sm:w-40">
         {project.coverMedia ? (
           <Image src={project.coverMedia.url} alt={project.title} fill sizes="160px" className="object-cover" />
         ) : (
@@ -62,9 +62,9 @@ export function OwnerProjectCard({ project }: { project: OwnerProjectData }) {
         </div>
 
         {!project.published && (
-          <div className="flex items-center gap-2 border-t border-border pt-2.5">
-            <ProgressBar value={project.completeness} className="flex-1" />
-            <span className="shrink-0 text-[11px] font-medium text-text-tertiary">{project.completeness}% complete</span>
+          <div className="flex items-center gap-2.5 border-t border-border pt-2.5">
+            <SignalRing value={project.completeness} size={28} strokeWidth={3} />
+            <span className="text-[11px] font-medium text-text-tertiary">Draft complete</span>
           </div>
         )}
       </div>

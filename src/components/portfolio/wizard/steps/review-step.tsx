@@ -7,7 +7,7 @@ import type { Skill, Technology } from "@prisma/client";
 import { Check, ExternalLink, Eye, Rocket, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ProgressBar } from "@/components/ui/progress-bar";
+import { SignalRing } from "@/components/ui/signal-ring";
 import { useToast } from "@/components/ui/toast";
 import { ApiClientError, apiPatch } from "@/lib/api-client";
 import { StepSection } from "@/components/portfolio/wizard/wizard-ui";
@@ -69,13 +69,12 @@ export function ReviewStep({
       </div>
 
       <StepSection title="Project completeness">
-        <div className="flex items-center gap-3">
-          <ProgressBar value={project.completeness} className="flex-1" />
-          <span className="text-[13px] font-medium tabular-nums text-text">{project.completeness}%</span>
+        <div className="flex items-center gap-4">
+          <SignalRing value={project.completeness} size={48} strokeWidth={4} />
+          <p className="text-[12.5px] text-text-secondary">
+            A more complete project (story, metrics, skills) ranks higher in search and gives recruiters more to evaluate.
+          </p>
         </div>
-        <p className="text-[12.5px] text-text-secondary">
-          A more complete project (story, metrics, skills) ranks higher in search and gives recruiters more to evaluate.
-        </p>
       </StepSection>
 
       <StepSection title="Ready to publish?" description="These are required before this project can go live.">

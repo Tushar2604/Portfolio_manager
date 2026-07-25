@@ -1,6 +1,6 @@
 import type { AchievementType, MetricKey, SkillCategory, TechnologyCategory } from "@prisma/client";
 import { buildStory } from "../src/server/content/rich-text";
-import { renderDiagramPlaceholder, renderGradientPlaceholder } from "../src/server/media/placeholder";
+import { renderDiagramPlaceholder, renderMonogramPlaceholder, renderTilePlaceholder } from "../src/server/media/placeholder";
 import { storeImage } from "../src/server/media/storage";
 import { slugify } from "../src/lib/utils";
 import { prisma } from "../src/server/db";
@@ -70,7 +70,6 @@ type ProjectSeed = {
   isOngoing: boolean;
   architectureStyle: string;
   published: boolean;
-  hue: number;
   story: { heading: string; paragraphs: string[] }[];
   problemStatement: string;
   technicalChallenges: string;
@@ -123,7 +122,6 @@ const PROJECTS: ProjectSeed[] = [
     isOngoing: true,
     architectureStyle: "Event-driven microservices",
     published: true,
-    hue: 214,
     story: [
       {
         heading: "Overview",
@@ -243,7 +241,6 @@ const PROJECTS: ProjectSeed[] = [
     isOngoing: true,
     architectureStyle: "Modular plugin architecture",
     published: true,
-    hue: 158,
     story: [
       {
         heading: "Overview",
@@ -329,7 +326,6 @@ const PROJECTS: ProjectSeed[] = [
     isOngoing: false,
     architectureStyle: "Serverless inference pipeline",
     published: true,
-    hue: 28,
     story: [
       {
         heading: "Overview",
@@ -410,7 +406,6 @@ const PROJECTS: ProjectSeed[] = [
     isOngoing: true,
     architectureStyle: "Modular monolith",
     published: true,
-    hue: 320,
     story: [
       {
         heading: "Overview",
@@ -490,7 +485,6 @@ const PROJECTS: ProjectSeed[] = [
     isOngoing: true,
     architectureStyle: "GitHub Action + static analysis",
     published: false,
-    hue: 46,
     story: [
       {
         heading: "Overview",
@@ -568,7 +562,7 @@ async function seedProject(ownerId: string, def: ProjectSeed) {
   });
 
   // Media: cover + gallery + optional architecture diagram
-  const coverBuffer = await renderGradientPlaceholder(1600, 900, def.hue);
+  const coverBuffer = await renderMonogramPlaceholder(1600, 900, def.title);
   const coverStored = await storeImage(coverBuffer, project.id, "cover");
   const coverMedia = await prisma.media.create({
     data: {
@@ -586,7 +580,7 @@ async function seedProject(ownerId: string, def: ProjectSeed) {
   await prisma.project.update({ where: { id: project.id }, data: { coverMediaId: coverMedia.id } });
 
   for (let i = 0; i < def.galleryCount; i++) {
-    const buf = await renderGradientPlaceholder(1400, 875, (def.hue + 40 + i * 25) % 360);
+    const buf = await renderTilePlaceholder(1400, 875, String(i + 1).padStart(2, "0"));
     const stored = await storeImage(buf, project.id, `gallery-${i + 1}`);
     await prisma.media.create({
       data: {
@@ -604,7 +598,7 @@ async function seedProject(ownerId: string, def: ProjectSeed) {
   }
 
   if (def.withDiagram) {
-    const buf = await renderDiagramPlaceholder(1400, 900, def.hue);
+    const buf = await renderDiagramPlaceholder(1400, 900);
     const stored = await storeImage(buf, project.id, "architecture");
     await prisma.media.create({
       data: {
