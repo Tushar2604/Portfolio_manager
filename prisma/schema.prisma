@@ -1,0 +1,405 @@
+// GetItFixed — Project Portfolio module schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum UserRole {
+  CANDIDATE
+  RECRUITER
+  EMPLOYER
+  ADMIN
+}
+
+enum ProjectStatus {
+  IDEA
+  PROTOTYPE
+  PRODUCTION
+  MAINTAINED
+  ARCHIVED
+}
+
+enum ProjectRoleType {
+  SOLO
+  TEAM
+  OPEN_SOURCE
+  COMPANY
+}
+
+enum Difficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+}
+
+enum MediaType {
+  COVER
+  GALLERY
+  ARCHITECTURE_DIAGRAM
+  DEMO_GIF
+  SCREEN_RECORDING
+  VIDEO_UPLOAD
+}
+
+enum MediaProvider {
+  UPLOAD
+  YOUTUBE
+  VIMEO
+}
+
+enum SkillCategory {
+  PROGRAMMING_LANGUAGE
+  FRAMEWORK
+  BACKEND
+  FRONTEND
+  CLOUD
+  DEVOPS
+  AI
+  ML
+  DATABASE
+  TESTING
+  SECURITY
+  ARCHITECTURE
+}
+
+enum TechnologyCategory {
+  LANGUAGE
+  FRAMEWORK
+  CLOUD
+  DATABASE
+  TOOL
+}
+
+enum MetricKey {
+  MAU
+  DAU
+  REQUESTS_PER_DAY
+  RESPONSE_TIME_MS
+  GITHUB_STARS
+  FORKS
+  DOWNLOADS
+  CONTRIBUTORS
+  LOC
+  COMMITS
+  PULL_REQUESTS
+  ISSUES_CLOSED
+}
+
+enum GithubVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum FeaturedFeatureType {
+  MOST_CHALLENGING
+  MOST_INNOVATIVE
+  FAVORITE
+}
+
+enum AchievementType {
+  AWARD
+  HACKATHON
+  OPEN_SOURCE
+  RESEARCH
+  PATENT
+  PUBLICATION
+}
+
+enum ShareChannel {
+  LINK_COPY
+  LINKEDIN
+  TWITTER
+  EMAIL
+  OTHER
+}
+
+// ---------------------------------------------------------------------------
+// Core
+// ---------------------------------------------------------------------------
+
+model User {
+  id        String   @id @default(cuid())
+  username  String   @unique
+  name      String
+  email     String   @unique
+  avatarUrl String?
+  headline  String?
+  bio       String?
+  location  String?
+  role      UserRole @default(CANDIDATE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  projects  Project[]
+  bookmarks Bookmark[]
+  views     ProjectView[]
+
+  @@index([role])
+}
+
+model Project {
+  id      String @id @default(cuid())
+  ownerId String
+  owner   User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  slug    String @unique
+  title   String
+  tagline String?
+  summary String?
+
+  category    String?
+  subcategory String?
+
+  status        ProjectStatus   @default(IDEA)
+  roleType      ProjectRoleType @default(SOLO)
+  teamSize      Int?
+  contributionLevel String?
+  difficulty    Difficulty?
+
+  startDate DateTime?
+  endDate   DateTime?
+  isOngoing Boolean   @default(false)
+
+  architectureStyle String?
+
+  descriptionJson Json?
+  descriptionHtml String?
+
+  problemStatement     String?
+  technicalChallenges  String?
+  architectureNotes    String?
+  databaseDesignNotes  String?
+  authenticationNotes  String?
+  cachingNotes         String?
+  scalingNotes         String?
+  interestingDecisions String?
+  testingNotes         String?
+  deploymentNotes      String?
+  lessonsLearned       String?
+  futureImprovements   String?
+
+  published   Boolean   @default(false)
+  publishedAt DateTime?
+
+  coverMediaId String? @unique
+  coverMedia   Media?  @relation("ProjectCover", fields: [coverMediaId], references: [id], onDelete: SetNull)
+
+  viewCount     Int @default(0)
+  bookmarkCount Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  media            Media[]             @relation("ProjectMedia")
+  skills           ProjectSkill[]
+  technologies     ProjectTechnology[]
+  metrics          ProjectMetric[]
+  github           ProjectGithub?
+  featuredFeatures FeaturedFeature[]
+  achievements     Achievement[]
+  milestones       ProjectMilestone[]
+  views            ProjectView[]
+  bookmarks        Bookmark[]
+  shares           ProjectShare[]
+
+  @@index([ownerId])
+  @@index([published, publishedAt])
+  @@index([category])
+  @@index([difficulty])
+  @@index([status])
+}
+
+// ---------------------------------------------------------------------------
+// Media
+// ---------------------------------------------------------------------------
+
+model Media {
+  id        String        @id @default(cuid())
+  projectId String
+  project   Project       @relation("ProjectMedia", fields: [projectId], references: [id], onDelete: Cascade)
+  type      MediaType
+  provider  MediaProvider @default(UPLOAD)
+  url       String
+  thumbnailUrl String?
+  externalId   String?
+  width     Int?
+  height    Int?
+  altText   String?
+  caption   String?
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  coverOfProject Project? @relation("ProjectCover")
+
+  @@index([projectId, type, order])
+}
+
+// ---------------------------------------------------------------------------
+// Taxonomies
+// ---------------------------------------------------------------------------
+
+model Skill {
+  id        String        @id @default(cuid())
+  name      String
+  slug      String        @unique
+  category  SkillCategory
+  createdAt DateTime      @default(now())
+
+  projects ProjectSkill[]
+
+  @@index([category])
+}
+
+model ProjectSkill {
+  projectId String
+  skillId   String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  skill     Skill   @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, skillId])
+  @@index([skillId])
+}
+
+model Technology {
+  id        String             @id @default(cuid())
+  name      String
+  slug      String             @unique
+  category  TechnologyCategory
+  createdAt DateTime           @default(now())
+
+  projects ProjectTechnology[]
+
+  @@index([category])
+}
+
+model ProjectTechnology {
+  projectId    String
+  technologyId String
+  project      Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  technology   Technology @relation(fields: [technologyId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, technologyId])
+  @@index([technologyId])
+}
+
+// ---------------------------------------------------------------------------
+// Metrics / GitHub / Featured / Achievements / Milestones
+// ---------------------------------------------------------------------------
+
+model ProjectMetric {
+  id        String    @id @default(cuid())
+  projectId String
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  key       MetricKey
+  value     String
+  order     Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  @@unique([projectId, key])
+}
+
+model ProjectGithub {
+  projectId         String           @id
+  project           Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  repoUrl           String
+  githubUsername    String
+  visibility        GithubVisibility @default(PUBLIC)
+  primaryLanguage   String?
+  starsCount        Int?
+  forksCount        Int?
+  commitCount       Int?
+  contributorsCount Int?
+  lastCommitAt      DateTime?
+  updatedAt         DateTime         @updatedAt
+}
+
+model FeaturedFeature {
+  id          String              @id @default(cuid())
+  projectId   String
+  project     Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  type        FeaturedFeatureType
+  title       String
+  description String?
+  order       Int                 @default(0)
+
+  @@unique([projectId, type])
+}
+
+model Achievement {
+  id          String          @id @default(cuid())
+  projectId   String
+  project     Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  type        AchievementType
+  title       String
+  issuer      String?
+  achievedAt  DateTime?
+  url         String?
+  description String?
+  order       Int             @default(0)
+
+  @@index([projectId])
+}
+
+model ProjectMilestone {
+  id          String   @id @default(cuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title       String
+  date        DateTime
+  description String?
+  order       Int      @default(0)
+
+  @@index([projectId, date])
+}
+
+// ---------------------------------------------------------------------------
+// Analytics
+// ---------------------------------------------------------------------------
+
+model ProjectView {
+  id              String    @id @default(cuid())
+  projectId       String
+  project         Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  viewerUserId    String?
+  viewer          User?     @relation(fields: [viewerUserId], references: [id], onDelete: SetNull)
+  viewerRole      UserRole?
+  isRecruiterView Boolean   @default(false)
+  sessionId       String
+  readTimeSeconds Int?
+  createdAt       DateTime  @default(now())
+
+  @@index([projectId, createdAt])
+  @@index([sessionId])
+}
+
+model Bookmark {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([projectId, userId])
+  @@index([userId])
+}
+
+model ProjectShare {
+  id        String       @id @default(cuid())
+  projectId String
+  project   Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  channel   ShareChannel
+  createdAt DateTime     @default(now())
+
+  @@index([projectId, createdAt])
+}

@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: getitfixed_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: getitfixed
+      POSTGRES_PASSWORD: getitfixed
+      POSTGRES_DB: getitfixed
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U getitfixed"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres_data:
